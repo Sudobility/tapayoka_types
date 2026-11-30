@@ -352,6 +352,19 @@ export interface CreateAuthorizationRequest {
   orderId: string;
 }
 
+/**
+ * Request body (vendor app → API) to mint a signed device-test command for the
+ * press-and-hold device-testing screen. The API signs a HOLD (state 'on') or
+ * RELEASE (state 'off') command with the server wallet and returns it as the
+ * `pi` field of a {@link PiApiResponse}, which the app relays over BLE.
+ */
+export interface DeviceTestCommandRequest {
+  /** Logical pin (1..N) to actuate; mapped to a physical GPIO on-device. */
+  pinNumber: number;
+  /** `on` = press/hold the pin, `off` = release it. */
+  state: 'on' | 'off';
+}
+
 /** Report telemetry event from device */
 export interface TelemetryEventRequest {
   deviceWalletAddress: string;
@@ -615,6 +628,27 @@ export interface PiCommand {
 /** @deprecated Use PiCommand instead */
 export type BleCommand = PiCommand;
 
+/**
+ * Action verbs for the press-and-hold device-test flow. Carried in the signed
+ * command's `offeringType` field over the existing EXECUTE command path (not
+ * buyer offerings): HOLD energizes a pin with no auto-off; RELEASE turns it
+ * off. A held pin is also turned off by the device on BLE disconnect.
+ */
+export type DeviceTestAction = 'HOLD' | 'RELEASE';
+
+/**
+ * Signed `data` body of a device-test command (the `data` inside a
+ * {@link PiCommand} whose `command` is `EXECUTE`). No `orderId`/`seconds`/
+ * `signals` — a test actuation is not order-bound.
+ */
+export interface DeviceTestPayload {
+  offeringType: DeviceTestAction;
+  /** Logical pin (1..N), mapped to a physical GPIO on-device. */
+  pinNumber: number;
+  nonce: string;
+  exp: number;
+}
+
 /** BLE response from device */
 export interface BleDeviceResponse {
   status: 'OK' | 'ERROR' | 'BUSY' | 'UNAUTHORIZED' | 'NOT_CONFIGURED';
@@ -717,6 +751,14 @@ export interface BleDeviceInfo {
    * absent the app falls back to its MTU-derived default.
    */
   maxDataSize?: number;
+  /**
+   * Number of buyer-facing logical pins this board exposes (1..N), mapped to
+   * physical GPIOs on-device. Lets a UI (e.g. the device-test pin grid) render
+   * exactly the pins this board has. Optional for backward-compatibility with
+   * firmware that predates the field; when absent the app falls back to a
+   * default grid size.
+   */
+  logicalPinCount?: number;
 }
 
 // =============================================================================
